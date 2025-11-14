@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>3D Image Embedding Visualization (Python Backend)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+    <!-- Load all JavaScript modules in order -->
+    <script src="js/state.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/interaction.js"></script>
+    <script src="js/sketch.js"></script>
+    <style>
+      body { 
+        margin: 0; 
+        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        color: white; 
+        text-align: center; 
+        font-family: 'Segoe UI', Arial, sans-serif; 
+      }
+      canvas { display: block; margin: auto; }
+      #controls { 
+        padding: 20px; 
+        background: rgba(255, 255, 255, 0.05);
+        margin: 20px auto;
+        max-width: 600px;
+        border-radius: 10px;
+      }
+      #imageInput { 
+        padding: 10px; 
+        font-size: 16px;
+        margin: 10px;
+        border: 2px solid #4a90e2;
+        border-radius: 5px;
+        background: rgb(66, 64, 64);
+      }
+      button { 
+        padding: 12px 30px; 
+        font-size: 16px; 
+        margin: 10px; 
+        cursor: pointer;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        border-radius: 5px;
+        font-weight: bold;
+        transition: transform 0.2s;
+      }
+      button:hover {
+        transform: scale(1.05);
+      }
+      button:disabled {
+        background: #666;
+        cursor: not-allowed;
+        transform: scale(1);
+      }
+      #status {
+        font-size: 14px;
+        margin-top: 15px;
+        padding: 10px;
+        background: rgba(0, 0, 0, 0.3);
+        border-radius: 5px;
+      }
+      .info {
+        font-size: 12px;
+        color: #aaa;
+        margin-top: 10px;
+      }
+      h1 {
+        margin-top: 20px;
+        font-size: 28px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+      #infoPanel {
+        position: fixed;
+        right: 20px;
+        top: 80px;
+        width: 350px;
+        background: rgba(30, 30, 50, 0.95);
+        border: 2px solid #667eea;
+        border-radius: 10px;
+        padding: 20px;
+        display: none;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        z-index: 1000;
+      }
+      #infoPanel h3 {
+        margin-top: 0;
+        color: #667eea;
+        border-bottom: 1px solid #667eea;
+        padding-bottom: 10px;
+      }
+      #infoPanel .info-row {
+        margin: 8px 0;
+        font-size: 13px;
+      }
+      #infoPanel .label {
+        color: #aaa;
+        display: inline-block;
+        width: 100px;
+      }
+      #infoPanel .value {
+        color: white;
+        font-weight: bold;
+      }
+      #infoPanel img {
+        width: 100%;
+        border-radius: 5px;
+        margin: 10px 0;
+      }
+      #infoPanel button {
+        width: 100%;
+        margin-top: 10px;
+      }
+      .delete-btn {
+        background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%) !important;
+      }
+      .close-btn {
+        background: #555 !important;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>🎨 3D Image Embedding Visualization</h1>
+    <p class="info">Sử dụng MobileNetV2 + PCA để giảm chiều ảnh xuống 4D (3D vị trí + 1D màu sắc)</p>
+    <div id="controls">
+      <label for="folderPath">📁 Đường dẫn folder ảnh:</label>
+      <br>
+      <input type="text" id="folderPath" placeholder="C:\Users\tanki\Desktop\test\3d_image_visually\public\images" style="width: 500px; padding: 10px; margin: 10px; font-size: 14px; border: 2px solid #4a90e2; border-radius: 5px;" />
+      <br>
+      <button id="scanBtn" onclick="scanFolder()">🔍 Quét folder</button>
+      <button id="uploadBtn" onclick="processFolder()" disabled>⚙️ Xử lý ảnh</button>
+      <p id="status">Nhập đường dẫn folder và click Quét folder</p>
+      <div id="progressBar" style="display: none; margin-top: 15px;">
+        <div style="background: rgba(255,255,255,0.1); border-radius: 10px; overflow: hidden; height: 20px;">
+          <div id="progressFill" style="background: linear-gradient(90deg, #667eea 0%, #764ba2 100%); height: 100%; width: 0%; transition: width 0.3s;"></div>
+        </div>
+        <p id="progressText" style="margin: 5px 0; font-size: 12px;">0%</p>
+      </div>
+    </div>
+    <div id="infoPanel">
+      <h3>📊 Thông tin ảnh</h3>
+      <img id="previewImg" src="" alt="Preview" />
+      <div class="info-row"><span class="label">Tên file:</span> <span class="value" id="infoFilename">-</span></div>
+      <div class="info-row"><span class="label">Kích thước:</span> <span class="value" id="infoDimensions">-</span></div>
+      <div class="info-row"><span class="label">Dung lượng:</span> <span class="value" id="infoSize">-</span></div>
+      <div class="info-row"><span class="label">Đường dẫn:</span> <span class="value" id="infoPath" style="font-size: 11px; word-break: break-all;">-</span></div>
+      <div class="info-row"><span class="label">Ngày tạo:</span> <span class="value" id="infoCreated">-</span></div>
+      <div class="info-row"><span class="label">Sửa đổi:</span> <span class="value" id="infoModified">-</span></div>
+      <button class="delete-btn" onclick="deleteCurrentImage()">🗑️ Xóa ảnh</button>
+      <button class="close-btn" onclick="closeInfoPanel()">Đóng</button>
+    </div>
+  </body>
+</html>
